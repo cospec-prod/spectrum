@@ -1,6 +1,7 @@
 // Home feed, single post, Reel.
 import { S, GET, POST, DEL, upload, shrinkImage, esc, icon, avatar, tick, ago, when, rupees, houseTag, toast, oops, sheet, ask, reportSheet, go } from './core.js';
 import { page, loading } from './layout.js';
+import { hasPlus } from './plus.js';
 
 export function postHtml(p) {
   const a = p.author;
@@ -79,17 +80,16 @@ export async function homeView() {
   loading('/app');
   const me = S.me;
   let scope = 'all';
-  const [plans] = await Promise.all([GET('/api/plans?limit=8').catch(() => ({ plans: [] }))]);
-  const lv = me.level;
-  const pct = lv.next ? Math.round(((me.profile.glitter - lv.at) / (lv.next.at - lv.at)) * 100) : 100;
+  const plans = hasPlus() ? await GET('/api/plans?limit=8').catch(() => ({ plans: [] })) : { plans: [] };
   const main = page(`
-    <div class="glit"><span class="n holo-t">${me.profile.glitter}</span><div class="tx"><b>${esc(lv.name)}</b> <span class="mut" style="font-size:13px">· Glitter</span>
-      <div class="bar"><i style="width:${pct}%"></i></div><small class="mut one" style="display:block;margin-top:4px">${lv.next ? `${lv.next.need} more to ${esc(lv.next.name)}` : 'Top level. Icon behaviour.'}</small></div>
-      <a class="btn g sm" href="/app/me">Profile</a></div>
-    ${me.completeness < 80 ? `<a class="note" href="/app/me/edit">${icon('edit', 'sm')}<span>Your profile is ${me.completeness}% done. Finish it for +20 Glitter.</span>${icon('arrowr', 'sm')}</a>` : ''}
+    <div class="trust" role="note">
+      <div class="tt">${icon('check', 'sm')}<b class="one">Only genuine people</b></div>
+      <div class="tr"><span class="one">${icon('shield', 'sm')}100% safe &amp; secure</span><span class="one">${icon('pin', 'sm')}Easy to meet</span></div>
+      <a class="btn p tcta" href="/app/plus">ENJOY ALL BENEFITS</a>
+    </div>
     ${plans.plans.length ? `<div class="section"><h3>Happening soon</h3><a href="/app/real">See all</a></div>
       <div class="strip">${plans.plans.map((p) => `<a class="hcard" href="/app/real/${p.id}"><div class="k">${esc(p.category)}</div><h4 class="one">${esc(p.title)}</h4><small class="one" style="display:block">${when(p.starts_at)}</small><small class="one" style="display:block">${rupees(p.price)} · ${p.going} going</small></a>`).join('')}</div>` : ''}
-    <div class="card" style="margin-top:20px">
+    <div class="card" style="margin-top:${plans.plans.length ? 16 : 0}px">
       <form id="comp"><div class="composer">${avatar(me.profile, 42)}<textarea name="body" maxlength="2200" placeholder="What's on your mind, ${esc(me.profile.name.split(' ')[0])}?"></textarea></div>
       <div id="prev"></div>
       <div class="composer-foot"><label class="iconbtn attach" aria-label="Add photo or video">${icon('image')}<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" name="file"></label><span class="sp"></span><button class="btn p sm" id="postb">Post</button></div></form>

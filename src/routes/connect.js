@@ -5,6 +5,7 @@ import { requireUser, rateLimit } from '../lib/auth.js';
 import { id, now } from '../lib/crypto.js';
 import * as v from '../lib/validate.js';
 import { publicProfile, photosOf, myProfile, blockedBetween, award, notify, pair, isMatched } from '../lib/core.js';
+import { requirePlus } from '../lib/plus.js';
 
 // Creates the match and its chat if both people liked each other in this mode.
 async function makeMatch(env, a, b, mode) {
@@ -47,7 +48,7 @@ async function cards(env, me, rows, mode) {
 export function connectRoutes(r) {
   // The swipe deck. mode = dating | casual (Unwind) or friends | activity (Connect).
   r.get('/api/discover', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     const mode = v.oneOf(ctx.url.searchParams.get('mode') || 'friends', 'mode', v.MODES, { required: true });
     const limit = qint(ctx.url, 'limit', 20, 1, 50);
     const me = await myProfile(ctx.env, u.id);
@@ -114,7 +115,7 @@ export function connectRoutes(r) {
 
   // Like someone (Unwind) or send a request (Connect). Mutual = match.
   r.post('/api/likes', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     await rateLimit(ctx.env, 'like:' + u.id, 300, 86400e3);
     const b = await readJson(ctx.req);
     const to = v.str(b.to, 'to', { required: true, max: 64 });
@@ -154,7 +155,7 @@ export function connectRoutes(r) {
   });
 
   r.post('/api/passes', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     const b = await readJson(ctx.req);
     const to = v.str(b.to, 'to', { required: true, max: 64 });
     const mode = v.oneOf(b.mode, 'mode', v.MODES, { required: true });
@@ -164,7 +165,7 @@ export function connectRoutes(r) {
 
   // Undo the last pass or like in a mode (if it didn't make a match).
   r.post('/api/discover/undo', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     const b = await readJson(ctx.req);
     const mode = v.oneOf(b.mode, 'mode', v.MODES, { required: true });
     const lp = await ctx.env.DB.prepare('SELECT to_id, created_at FROM passes WHERE from_id = ? AND mode = ? ORDER BY created_at DESC LIMIT 1').bind(u.id, mode).first();
@@ -178,7 +179,7 @@ export function connectRoutes(r) {
 
   // Likes you: people who liked you (Unwind) or sent a request (Connect) and you haven't answered.
   r.get('/api/likes/incoming', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     const scope = ctx.url.searchParams.get('scope') === 'connect' ? ['friends', 'activity'] : ['dating', 'casual'];
     const me = await myProfile(ctx.env, u.id);
     const rows = await ctx.env.DB.prepare(
@@ -201,7 +202,7 @@ export function connectRoutes(r) {
 
   // Accept from Likes you = like back. Decline = pass (they're never told).
   r.post('/api/likes/incoming/:userId/accept', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     const from = ctx.params.userId;
     const like = await ctx.env.DB.prepare('SELECT mode FROM likes WHERE from_id = ? AND to_id = ? ORDER BY created_at DESC LIMIT 1').bind(from, u.id).first();
     if (!like) throw notFound('That like has gone');
@@ -214,7 +215,7 @@ export function connectRoutes(r) {
     return { matched: true, match_id: mid, mode: like.mode, conv_id: conv && conv.id };
   });
   r.post('/api/likes/incoming/:userId/decline', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     const from = ctx.params.userId;
     const likes = await ctx.env.DB.prepare('SELECT mode FROM likes WHERE from_id = ? AND to_id = ?').bind(from, u.id).all();
     if (!likes.results.length) throw notFound('That like has gone');
@@ -268,7 +269,7 @@ export function connectRoutes(r) {
 
   // Afterglow: review people you've connected with. Reviews are private.
   r.get('/api/afterglow', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     const me = await myProfile(ctx.env, u.id);
     const rows = await ctx.env.DB.prepare(
       `SELECT m.id AS match_id, m.mode, m.created_at AS matched_at, rv.stars, rv.tags AS rv_tags, rv.created_at AS reviewed_at, p.*
@@ -290,7 +291,7 @@ export function connectRoutes(r) {
   });
 
   r.post('/api/afterglow', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     const b = await readJson(ctx.req);
     const subject = v.str(b.user_id, 'user_id', { required: true, max: 64 });
     const stars = v.int(b.stars, 'stars', 1, 5, { required: true });

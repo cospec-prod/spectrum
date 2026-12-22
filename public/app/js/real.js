@@ -78,7 +78,7 @@ export async function payWith(rz, description) {
 export async function planView(id) {
   loading('/app/real');
   let p;
-  try { p = await GET('/api/plans/' + id); } catch { page(`<div class="empty"><div class="big">🫥</div><b>Plan not found</b><a class="btn g" href="/app/real">Back to Real</a></div>`, { tab: '/app/real' }); return; }
+  try { p = await GET('/api/plans/' + id); } catch (e) { if (e.status === 402) return go('/app/plus?next=' + encodeURIComponent(location.pathname), { replace: true }); page(`<div class="empty"><div class="big">🫥</div><b>Plan not found</b><a class="btn g" href="/app/real">Back to Real</a></div>`, { tab: '/app/real' }); return; }
   const mine = p.host.id === S.me.account.id;
   const booked = p.my_booking && p.my_booking.status === 'confirmed';
   const past = p.starts_at < Date.now();

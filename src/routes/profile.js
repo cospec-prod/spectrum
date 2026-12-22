@@ -4,6 +4,7 @@ import { requireUser } from '../lib/auth.js';
 import { id, now } from '../lib/crypto.js';
 import * as v from '../lib/validate.js';
 import { publicProfile, photosOf, myProfile, levelFor, award, LEVELS, blockedBetween, isMatched } from '../lib/core.js';
+import { plusStatus } from '../lib/plus.js';
 
 // Turns a request body into profile columns. With partial=true only sent fields are read.
 export function parseProfile(b, { partial = false } = {}) {
@@ -65,7 +66,7 @@ export function completeness(p, photoCount) {
 async function fullMe(env, userId) {
   const p = await myProfile(env, userId);
   if (!p) throw notFound('Profile not found');
-  const u = await env.DB.prepare('SELECT id, email, phone, role, email_verified, phone_verified, created_at FROM users WHERE id = ?').bind(userId).first();
+  const u = await env.DB.prepare('SELECT id, email, phone, role, email_verified, phone_verified, created_at, plus_until FROM users WHERE id = ?').bind(userId).first();
   const photos = (await photosOf(env, [userId]))[userId] || [];
   const pub = publicProfile(p, photos, null, { self: true });
   return {
@@ -82,6 +83,7 @@ async function fullMe(env, userId) {
       photos: photos.map((ph) => ({ id: ph.id, url: '/media/' + ph.media_key })),
       photos_locked: false,
     },
+    plus: plusStatus(u),
     level: levelFor(p.glitter),
     levels: LEVELS,
     completeness: completeness(p, photos.length),

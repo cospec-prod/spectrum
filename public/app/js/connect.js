@@ -1,6 +1,7 @@
 // Swipe decks (Unwind: dating/casual, Connect: friends/activity), Likes you, matches, Afterglow, spaces.
 import { S, GET, POST, PATCH, esc, icon, avatar, tick, ago, toast, oops, sheet, ask, label, loadOpts, loadMe, houseTag, chipsHtml, chipGroup, go, reportSheet } from './core.js';
 import { page, loading, refreshCounts } from './layout.js';
+import { hasPlus, lockedHtml } from './plus.js';
 
 const MODE_LABEL = { dating: 'Looking to date', casual: 'Up for something casual', friends: 'Looking for friends', activity: 'Looking for activity partners' };
 
@@ -214,6 +215,10 @@ export async function connectView() {
     tab = t; try { sessionStorage.setItem('sp_ctab', t); } catch {}
     if (off) { off(); off = null; }
     main.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.t === t)));
+    if ((t === 'people' || t === 'requests') && !hasPlus()) {
+      ct.innerHTML = lockedHtml(t === 'people' ? 'Meeting new people' : 'Friend requests', 'Find friends and activity partners near you, and accept requests.');
+      return;
+    }
     if (t === 'people') {
       let m = 'friends';
       ct.innerHTML = `<div class="seg" style="margin-bottom:14px"><button data-m="friends" aria-selected="true">Friends</button><button data-m="activity" aria-selected="false">Activity partners</button></div><div id="dk"></div>`;
