@@ -1,12 +1,25 @@
 {
-  "name": "app-placeholder",
+  "name": "spectrum",
   "version": "1.0.0",
   "private": true,
-  "main": "server.js",
+  "type": "module",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server/server.js",
+    "seed": "node server/seed.js",
+    "test": "node test/e2e.mjs",
+    "cf:dev": "wrangler dev",
+    "cf:db:local": "wrangler d1 migrations apply spectrum-db --local",
+    "cf:db:remote": "wrangler d1 migrations apply spectrum-db --remote",
+    "cf:deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.1"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "ws": "^8.23.4"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   }
 }
