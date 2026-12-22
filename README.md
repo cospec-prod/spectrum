@@ -13,6 +13,8 @@ It's plain JavaScript with no build step. The same app code (`src/`) runs in bot
 - **Render (or any Node host) with Turso.** `npm start` runs `server/server.js`. Turso holds the data, photos and videos, and live chat runs inside the server.
 - **Cloudflare.** D1 for the database, R2 for photos and videos, Durable Objects for chat. These commands start with `cf:`.
 
+**Spectrum Plus.** Home, Reel, chats, Spaces, search and counselling are free. Unwind (dating and casual, Likes you, Afterglow), meeting new people in Connect (People and Requests) and Real (browsing, booking and hosting plans) need Plus: ₹499 for 1 month, ₹1,999 for 6 months, ₹2,999 for 1 year. It's a one-time Razorpay payment that adds the days on top of any time left. It doesn't renew by itself. Prices live in `src/lib/plus.js`. Admins always have Plus. Without Plus, people can still open plans they host or booked, and chat with their existing matches. With `DEV_MODE=true`, `POST /api/plus/dev-activate` turns Plus on without paying, for testing.
+
 The first admin: put your email in `ADMIN_EMAILS` (a Render environment variable, or `wrangler.toml` on Cloudflare) before you sign up with it. The Admin item then shows in the sidebar.
 
 ---
@@ -46,7 +48,7 @@ The first admin: put your email in `ADMIN_EMAILS` (a Render environment variable
 4. Deploy. On first start the server creates every table in Turso by itself, and adds new ones after updates.
 5. Custom domain: Render > Settings > Custom Domains. Then point your Capacitor app at the new address.
 
-**On your computer:** `npm install`, then `DEV_MODE=true ADMIN_EMAILS=you@example.com npm start`. With no `TURSO_DATABASE_URL` it uses a `local.db` file, so you don't need a Turso account to try it. `npm run seed` adds 3 sample counsellors, and `npm test` runs the 99 checks against it.
+**On your computer:** `npm install`, then `DEV_MODE=true ADMIN_EMAILS=you@example.com npm start`. With no `TURSO_DATABASE_URL` it uses a `local.db` file, so you don't need a Turso account to try it. `npm run seed` adds 3 sample counsellors, and `npm test` runs the 109 checks against it.
 
 **Good to know**
 
@@ -66,7 +68,7 @@ In a second terminal, run the tests:
 
 ```bash
 npx wrangler d1 execute spectrum-db --local --command "DELETE FROM rate_limits"
-npm test        # 99 checks across every feature
+npm test        # 109 checks across every feature
 ```
 
 `.dev.vars` turns on `DEV_MODE`, which makes password-reset codes come back in the API reply. It also makes `admin@spectrum.test` an admin. This file is never uploaded.

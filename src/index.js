@@ -14,6 +14,7 @@ import { feedRoutes } from './routes/feed.js';
 import { realRoutes } from './routes/real.js';
 import { communityRoutes } from './routes/community.js';
 import { adminRoutes } from './routes/admin.js';
+import { plusRoutes } from './routes/plus.js';
 export { ChatRoom } from './chat-room.js';
 
 const router = new Router();
@@ -26,6 +27,7 @@ chatRoutes(router);
 feedRoutes(router);
 realRoutes(router);
 communityRoutes(router);
+plusRoutes(router);
 adminRoutes(router);
 
 const SECURITY = {

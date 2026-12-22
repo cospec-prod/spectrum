@@ -4,6 +4,7 @@ import { requireUser, rateLimit } from '../lib/auth.js';
 import { id, now } from '../lib/crypto.js';
 import * as v from '../lib/validate.js';
 import { award, notify, mediaUrl, levelFor, myProfile, distanceKm } from '../lib/core.js';
+import { requirePlus } from '../lib/plus.js';
 import { startPayment, checkoutSignatureOk, webhookSignatureOk, markPaid, paymentsReady } from '../lib/payments.js';
 
 const SEATS_TAKEN = "(SELECT COALESCE(SUM(qty),0) FROM bookings bk WHERE bk.plan_id = pl.id AND (bk.status = 'confirmed' OR (bk.status = 'pending' AND bk.created_at > ?)))";
@@ -57,7 +58,7 @@ function parsePlan(b, { partial = false } = {}) {
 export function realRoutes(r) {
   // Upcoming plans. ?category=&city=&free=1&q=&before=
   r.get('/api/plans', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     const me = await myProfile(ctx.env, u.id);
     const url = ctx.url;
     const t = now();
@@ -85,11 +86,13 @@ export function realRoutes(r) {
     const me = await myProfile(ctx.env, u.id);
     const x = await ctx.env.DB.prepare(`${PLAN_SELECT} WHERE pl.id = ?`).bind(now() - PENDING_HOLD, u.id, ctx.params.id).first();
     if (!x) throw notFound('Plan not found');
+    // Without Plus you can still open plans you host or have booked.
+    if (x.host_id !== u.id && !x.my_booking_id) requirePlus(ctx);
     return shapePlan(x, me, { full: true });
   });
 
   r.post('/api/plans', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     await rateLimit(ctx.env, 'plan:' + u.id, 10, 86400e3);
     const b = await readJson(ctx.req);
     const o = parsePlan(b);
@@ -152,7 +155,7 @@ export function realRoutes(r) {
 
   // Book. Free plans confirm straight away; paid ones return Razorpay checkout details.
   r.post('/api/plans/:id/book', async (ctx) => {
-    const u = await requireUser(ctx);
+    const u = await requirePlus(ctx);
     await rateLimit(ctx.env, 'book:' + u.id, 30, 3600e3);
     const b = await readJson(ctx.req);
     const qty = v.int(b.qty ?? 1, 'qty', 1, 6);

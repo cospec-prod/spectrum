@@ -22,6 +22,7 @@ export function page(html, { tab = '', cls = '', bare = false } = {}) {
         ${nav('/app/chats', 'Chats', 'chat', `<span data-b="msgs">${b(c.unread_messages)}</span>`)}
         ${nav('/app/notifications', 'Notifications', 'bell', `<span data-b="notes">${b(c.unread)}</span>`)}
         ${nav('/app/real/new', 'Host a plan', 'plus')}
+        ${nav('/app/plus', S.me && S.me.plus && S.me.plus.active ? 'Plus is on' : 'Get Plus', 'crown')}
         ${S.me && S.me.account.role === 'admin' ? nav('/app/admin', 'Admin', 'shield') : ''}
       </nav>
       ${me ? `<a class="me" href="/app/me" ${tab === '/app/me' ? 'aria-current="page"' : ''}>${avatar(me, 38)}<div style="min-width:0"><b class="one">${esc(me.name)}</b><small class="one">${esc(S.me.level.name)} · ${me.glitter} Glitter</small></div></a>` : ''}

@@ -4,6 +4,7 @@ import { page, loading, refreshCounts } from './layout.js';
 import { profileBody } from './connect.js';
 import { postHtml, bindPosts } from './home.js';
 import { payWith } from './real.js';
+import { pronounPick, pronounCustom } from './auth.js';
 
 const back = `<button class="iconbtn back" onclick="history.back()" aria-label="Back">${icon('back')}</button>`;
 
@@ -64,6 +65,7 @@ export async function meView() {
     ${me.completeness < 100 ? `<a class="note" href="/app/me/edit"><span>Profile ${me.completeness}% complete</span><b style="color:var(--pink)">Finish</b></a>` : ''}
     ${!p.verified ? `<div class="li" style="margin-bottom:8px">${icon('shield')}<div class="tx"><b>${p.verify_status === 'pending' ? 'Verification pending' : 'Get verified'}</b><small>${p.verify_status === 'pending' ? 'We’re checking your selfie' : 'A quick selfie adds a blue tick. +25 Glitter'}</small></div>${p.verify_status === 'pending' ? '' : '<label class="btn g sm attach">Take selfie<input type="file" accept="image/*" capture="user" id="sf"></label>'}</div>` : ''}
     <div class="list">
+      <a class="li" href="/app/plus">${icon('crown')}<div class="tx"><b>Spectrum Plus</b><small class="one">${me.plus && me.plus.active ? (me.plus.until ? 'On until ' + new Date(me.plus.until).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'On') : 'Unlock Unwind, Real and meeting new people'}</small></div>${icon('arrowr', 'sm')}</a>
       <a class="li" href="/app/real/mine">${icon('ticket')}<div class="tx"><b>My plans</b><small>Bookings and plans you host</small></div>${icon('arrowr', 'sm')}</a>
       <a class="li" href="/app/matches">${icon('users')}<div class="tx"><b>Your people</b><small>Matches and connections</small></div>${icon('arrowr', 'sm')}</a>
       <a class="li" href="/app/counselling">${icon('heart')}<div class="tx"><b>Counselling</b><small>Book or see your sessions</small></div>${icon('arrowr', 'sm')}</a>
@@ -108,7 +110,8 @@ export async function editView() {
       <div class="section"><h3>Identity</h3></div>
       <label class="f"><span>Gender</span></label><div class="chips" data-g="gender" style="margin-bottom:10px">${chipsHtml(o.gender, p.gender)}</div>
       <label class="f ${p.gender === 'Other' ? '' : 'hide'}" id="gc"><span>In your words</span><input class="inp" name="gender_custom" maxlength="40" value="${esc(p.gender_custom || '')}"></label>
-      <label class="f"><span>Pronouns</span></label><div class="chips" data-g="pronouns" style="margin-bottom:14px">${chipsHtml(o.pronouns, p.pronouns)}</div>
+      <label class="f"><span>Pronouns</span></label><div class="chips" data-g="pronouns" style="margin-bottom:14px">${chipsHtml(o.pronouns, pronounPick(o, p.pronouns))}</div>
+      <label class="f ${pronounPick(o, p.pronouns) === 'Other' ? '' : 'hide'}" id="pc"><span>Pronouns, in your words</span><input class="inp" name="pronouns_custom" maxlength="30" value="${esc(pronounCustom(o, p.pronouns))}"></label>
       <label class="f"><span>Orientation</span></label><div class="chips" data-g="orientation" style="margin-bottom:14px">${chipsHtml(o.orientation, p.orientation)}</div>
       <div class="row2"><label class="f"><span>Known since</span>${sel('out_since', Array.from({ length: 60 }, (_, i) => String(year - i)), p.out_since ? String(p.out_since) : '')}</label>
       <label class="f"><span>Out to</span>${sel('out_to', o.out_to, p.out_to)}</label></div>
@@ -157,7 +160,7 @@ export async function editView() {
 
   const f = main.querySelector('#f');
   const g = {};
-  for (const k of ['gender', 'pronouns', 'orientation', 'house']) g[k] = chipGroup(f.querySelector(`[data-g=${k}]`), { onChange: () => k === 'gender' && f.querySelector('#gc').classList.toggle('hide', g.gender() !== 'Other') });
+  for (const k of ['gender', 'pronouns', 'orientation', 'house']) g[k] = chipGroup(f.querySelector(`[data-g=${k}]`), { onChange: () => { if (k === 'gender') f.querySelector('#gc').classList.toggle('hide', g.gender() !== 'Other'); if (k === 'pronouns') f.querySelector('#pc').classList.toggle('hide', g.pronouns() !== 'Other'); } });
   g.looking_for = chipGroup(f.querySelector('[data-g=looking_for]'), { multi: true });
   g.languages = chipGroup(f.querySelector('[data-g=languages]'), { multi: true, max: 8 });
   let loc = null;
@@ -167,7 +170,7 @@ export async function editView() {
     const v = (n) => f[n].value.trim();
     const body = {
       name: v('name'), username: v('username') || null, city: v('city') || null, area: v('area') || null, bio: v('bio') || null,
-      gender: g.gender(), gender_custom: v('gender_custom') || null, pronouns: g.pronouns(), orientation: g.orientation(),
+      gender: g.gender(), gender_custom: v('gender_custom') || null, pronouns: g.pronouns() === 'Other' ? (v('pronouns_custom') || 'Other') : g.pronouns(), orientation: g.orientation(),
       out_since: v('out_since') ? +v('out_since') : null, out_to: v('out_to') || null,
       rel_status: v('rel_status') || null, rel_style: v('rel_style') || null, looking_for: g.looking_for(),
       prompts: [0, 1, 2].map((i) => ({ q: v('pq' + i), a: v('pa' + i) })).filter((x) => x.q && x.a),
@@ -280,6 +283,7 @@ export async function settingsView() {
 }
 
 const NOTE = {
+  plus_started: (d) => ['Spectrum Plus is on ✨', d.until ? 'Until ' + new Date(d.until).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '', '/app/plus'],
   match: (d) => [d.mode === 'dating' || d.mode === 'casual' ? "It's a match! 💘" : 'New connection 🤝', 'Say hi', d.conv_id ? '/app/chats/' + d.conv_id : '/app/chats'],
   like: (d) => [d.crush ? 'Someone sent you a crush ⭐' : 'Someone likes you', 'See who in Likes you', '/app/likes'],
   request: () => ['New friend request', 'See your requests', '/app/connect'],

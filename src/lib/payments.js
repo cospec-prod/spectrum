@@ -3,11 +3,12 @@
 import { HttpError } from './http.js';
 import { id, now, hmacHex, safeEqual } from './crypto.js';
 import { award, notify } from './core.js';
+import { extendPlus } from './plus.js';
 
 export const paymentsReady = (env) => !!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 
 export async function startPayment(env, userId, purpose, refId, amount) {
-  if (!paymentsReady(env)) throw new HttpError(503, "Paid bookings aren't switched on yet. Try a free plan for now.");
+  if (!paymentsReady(env)) throw new HttpError(503, purpose === 'plus' ? "Payments aren't switched on yet. Please try again soon." : "Paid bookings aren't switched on yet. Try a free plan for now.");
   const pid = id('pay_');
   const r = await fetch('https://api.razorpay.com/v1/orders', {
     method: 'POST',
@@ -47,6 +48,9 @@ export async function markPaid(env, payment, rzPaymentId) {
     const bk = await env.DB.prepare('SELECT plan_id FROM bookings WHERE id = ?').bind(payment.ref_id).first();
     await award(env, payment.user_id, 'booking', payment.ref_id);
     await notify(env, payment.user_id, 'booking_confirmed', { booking_id: payment.ref_id, plan_id: bk && bk.plan_id });
+  } else if (payment.purpose === 'plus') {
+    const until = await extendPlus(env, payment.user_id, payment.ref_id);
+    await notify(env, payment.user_id, 'plus_started', { until });
   } else if (payment.purpose === 'counsel') {
     await env.DB.prepare("UPDATE counsel_bookings SET status = 'confirmed' WHERE id = ?").bind(payment.ref_id).run();
     await notify(env, payment.user_id, 'session_confirmed', { booking_id: payment.ref_id });

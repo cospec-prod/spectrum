@@ -35,7 +35,10 @@ const base = (o) => ({
 
 section('1. Options and registration');
 let r = await api('GET', '/api/options');
-ok(r.status === 200 && r.data.gender.includes('Trans woman') && r.data.rel_style.length === 4, 'options list every registration choice');
+ok(r.status === 200 && r.data.gender.includes('Trans woman') && r.data.rel_style.length === 5, 'options list every registration choice');
+ok(!r.data.gender.some((g) => /hijra|kinnar/i.test(g)), 'gender list no longer has Hijra / Kinnar');
+ok(['pronouns', 'gender', 'orientation', 'rel_status', 'rel_style', 'looking_for', 'out_to', 'education', 'drinking', 'smoking', 'workout', 'kids', 'zodiac', 'personality', 'diet', 'religion', 'languages']
+  .every((k) => r.data[k].some((x) => (Array.isArray(x) ? x[1] : x) === 'Other')), 'every choice list has Other');
 
 r = await api('POST', '/api/auth/register', { body: base({ name: 'Kid', email: `kid${uniq}@t.in`, dob: '2012-01-01', gender: 'Man', orientation: 'Gay', looking_for: ['friends'] }) });
 ok(r.status === 400 && r.data.code === 'underage', 'under-18 sign-up is refused', r.data);
@@ -111,6 +114,26 @@ r = await fetch(BASE + aPhoto);
 ok(r.status === 401, 'photos need login');
 r = await upload(A, 'photo', Buffer.from('<svg/>'), 'image/svg+xml');
 ok(r.status === 400, 'disallowed file type is refused');
+
+section('3b. Spectrum Plus');
+r = await api('GET', '/api/plus', { token: A });
+ok(r.status === 200 && !r.data.active && r.data.plans.map((p) => p.amount).join() === '49900,199900,299900', 'Plus plans are ₹499 / ₹1,999 / ₹2,999 and Plus starts off', r.data);
+r = await api('GET', '/api/discover?mode=dating', { token: A });
+ok(r.status === 402 && r.data.code === 'plus_required', 'Unwind needs Plus', r.data);
+r = await api('GET', '/api/plans', { token: A });
+ok(r.status === 402 && r.data.code === 'plus_required', 'Real needs Plus');
+r = await api('GET', '/api/feed', { token: A });
+ok(r.status === 200, 'Home feed stays free');
+r = await api('POST', '/api/plus/checkout', { token: A, body: { plan: 'year' } });
+ok(r.status === 503 || (r.status === 200 && r.data.razorpay.amount === 299900), 'checkout starts a ₹2,999 payment (or says payments are off)', r.data);
+r = await api('POST', '/api/plus/checkout', { token: A, body: { plan: 'lifetime' } });
+ok(r.status === 400, 'unknown plan is refused');
+for (const t of [A, R, M]) await api('POST', '/api/plus/dev-activate', { token: t, body: { plan: 'month' } });
+r = await api('GET', '/api/me', { token: A });
+ok(r.data.plus && r.data.plus.active && r.data.plus.until > Date.now() + 29 * 864e5, 'Plus is on for 30 days', r.data.plus);
+await api('POST', '/api/plus/dev-activate', { token: A, body: { plan: 'halfyear' } });
+r = await api('GET', '/api/plus', { token: A });
+ok(r.data.until > Date.now() + 211 * 864e5, 'buying again adds on top of the time left');
 
 section('4. Discovery');
 r = await api('GET', '/api/discover?mode=dating', { token: A });
@@ -258,6 +281,7 @@ section('11. Safety');
 const kabirPhone = '96' + (Date.now() % 1e8).toString().padStart(8, '7');
 const kabir = await api('POST', '/api/auth/register', { body: base({ name: 'Kabir', phone: kabirPhone, gender: 'Man', orientation: 'Gay', looking_for: ['friends', 'dating'], show_me: ['Man'] }) });
 const K = kabir.data.token, Kid = kabir.data.user.id;
+await api('POST', '/api/plus/dev-activate', { token: K, body: { plan: 'month' } });
 r = await api('GET', '/api/discover?mode=dating', { token: K });
 ok(r.data.people.some((p) => p.id === Rid), 'Kabir sees Rohan before contacts are hidden');
 r = await api('PUT', '/api/me/contacts', { token: R, body: { phones: [kabirPhone] } });

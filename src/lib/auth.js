@@ -43,7 +43,7 @@ export async function currentUser(env, req) {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const th = await sha256(token);
   const row = await env.DB.prepare(
-    `SELECT u.id, u.role, u.status, u.email, u.phone, s.expires_at, s.token_hash, u.last_seen
+    `SELECT u.id, u.role, u.status, u.email, u.phone, u.plus_until, s.expires_at, s.token_hash, u.last_seen
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`
   ).bind(th).first();
   if (!row) return null;

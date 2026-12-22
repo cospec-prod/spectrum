@@ -2,6 +2,10 @@
 import { S, GET, POST, PUT, api, upload, shrinkImage, go, esc, icon, toast, oops, loadMe, loadOpts, chipsHtml, chipGroup, showFieldError, locate, HOUSES, label } from './core.js';
 import { refreshCounts } from './layout.js';
 
+// Pronouns: a custom answer is stored as the text itself and shows as "Other".
+export const pronounPick = (o, v) => (!v ? null : o.pronouns.includes(v) ? v : 'Other');
+export const pronounCustom = (o, v) => (v && !o.pronouns.includes(v) ? v : '');
+
 const frame = (html) => {
   document.getElementById('app').innerHTML = `<div class="auth"><div class="box"><a class="logo" href="/"><b>S</b>SPECTRUM</a>${html}</div></div>`;
   return document.querySelector('.auth .box');
@@ -21,7 +25,7 @@ export function loginView() {
       <button class="btn p block" type="submit">Log in</button>
     </form>
     <p class="alt"><a href="/app/forgot">Forgot password?</a></p>
-    <p class="alt">New to Spectrum? <a href="/app/signup">Join now</a></p>`);
+    <p class="alt">New to Spectrum? <a href="/app/signup">Register</a></p>`);
   const f = box.querySelector('#f');
   f.onsubmit = async (e) => {
     e.preventDefault();
@@ -113,15 +117,16 @@ export async function signupView() {
     { t: 'Who you are', s: 'Share as much as you like. You can change this anytime.', html: () => `
       <label class="f"><span>Gender</span></label><div class="chips" data-group="gender">${chipsHtml(o.gender, d.gender)}</div>
       <label class="f ${d.gender === 'Other' ? '' : 'hide'}" id="gc" style="margin-top:10px"><span>Your gender, in your words</span><input class="inp" name="gender_custom" maxlength="40" value="${esc(d.gender_custom || '')}"></label>
-      <label class="f" style="margin-top:16px"><span>Pronouns (optional)</span></label><div class="chips" data-group="pronouns">${chipsHtml(o.pronouns, d.pronouns)}</div>
+      <label class="f" style="margin-top:16px"><span>Pronouns (optional)</span></label><div class="chips" data-group="pronouns">${chipsHtml(o.pronouns, pronounPick(o, d.pronouns))}</div>
+      <label class="f ${pronounPick(o, d.pronouns) === 'Other' ? '' : 'hide'}" id="pc" style="margin-top:10px"><span>Your pronouns, in your words</span><input class="inp" name="pronouns_custom" maxlength="30" placeholder="xe/xem" value="${esc(pronounCustom(o, d.pronouns))}"></label>
       <label class="f" style="margin-top:16px"><span>Orientation</span></label><div class="chips" data-group="orientation">${chipsHtml(o.orientation, d.orientation)}</div>
       <label class="f" style="margin-top:16px"><span>Since when have you known? (optional)</span>${sel('out_since', Array.from({ length: 60 }, (_, i) => String(year - i)), d.out_since ? String(d.out_since) : '', 'Year')}<small>Like "out since 2016". We show it as years.</small></label>
       <label class="f"><span>Who are you out to?</span></label>${opts('out_to', o.out_to, d.out_to)}`,
       mount: (box) => {
         box._g = {};
-        for (const k of ['gender', 'pronouns', 'orientation']) box._g[k] = chipGroup(box.querySelector(`[data-group=${k}]`), { onChange: () => { if (k === 'gender') box.querySelector('#gc').classList.toggle('hide', box._g.gender() !== 'Other'); } });
+        for (const k of ['gender', 'pronouns', 'orientation']) box._g[k] = chipGroup(box.querySelector(`[data-group=${k}]`), { onChange: () => { if (k === 'gender') box.querySelector('#gc').classList.toggle('hide', box._g.gender() !== 'Other'); if (k === 'pronouns') box.querySelector('#pc').classList.toggle('hide', box._g.pronouns() !== 'Other'); } });
       },
-      read: (box, f) => ({ ...f, gender: box._g.gender(), pronouns: box._g.pronouns(), orientation: box._g.orientation(), out_since: f.out_since ? +f.out_since : null }),
+      read: (box, f) => ({ ...f, pronouns_custom: undefined, gender: box._g.gender(), pronouns: box._g.pronouns() === 'Other' ? (f.pronouns_custom || 'Other') : box._g.pronouns(), orientation: box._g.orientation(), out_since: f.out_since ? +f.out_since : null }),
       check: async (f) => { if (!f.gender) throw { message: 'Choose your gender' }; if (!f.orientation) throw { message: 'Choose your orientation' }; } },
     { t: 'Your privacy', s: 'Closeted mode keeps you private until you match.', html: () => `
       ${opts('visibility', o.visibility, d.visibility || 'out')}
@@ -151,7 +156,7 @@ export async function signupView() {
         if (!f.looking_for.length) throw { message: 'Pick at least one thing you’re here for' };
         if (f.age_min > f.age_max) throw { message: 'Minimum age is above maximum age', field: 'age_min' };
       } },
-    { t: 'A bit more about you', s: 'All optional. Skip anything you like.', html: () => `
+    { t: 'A bit more about you', s: 'All optional. Fill in only what you want to share.', skip: true, html: () => `
       <div class="row2"><label class="f"><span>Height (cm)</span><input class="inp" name="height_cm" type="number" min="120" max="230" value="${esc(d.height_cm || '')}"></label>
       <label class="f"><span>Zodiac</span>${sel('zodiac', o.zodiac, d.zodiac)}</label></div>
       <label class="f"><span>Languages</span></label><div class="chips" data-group="languages" style="margin-bottom:14px">${chipsHtml(o.languages, d.languages)}</div>
@@ -168,7 +173,7 @@ export async function signupView() {
       <label class="f"><span>Personality type</span>${sel('personality', o.personality, d.personality)}</label>`,
       mount: (box) => { box._g = { languages: chipGroup(box.querySelector('[data-group=languages]'), { multi: true, max: 8 }) }; },
       read: (box, f) => ({ ...f, languages: box._g.languages(), height_cm: f.height_cm ? +f.height_cm : null }) },
-    { t: 'Your profile', s: 'Prompts and interests help people start a chat.', html: () => `
+    { t: 'Your profile', s: 'All optional. Prompts and interests help people start a chat.', skip: true, html: () => `
       <label class="f"><span>Bio</span><textarea class="inp" name="bio" maxlength="500" placeholder="A line or two about you">${esc(d.bio || '')}</textarea></label>
       <label class="f"><span>Prompts (up to 3)</span></label>
       <div id="pr">${[0, 1, 2].map((i) => { const p = d.prompts[i] || {}; return `<div class="prompt-box">${sel('pq' + i, o.prompts, p.q, 'Pick a prompt')}<input class="inp" name="pa${i}" maxlength="200" placeholder="Your answer" style="margin-top:8px" value="${esc(p.a || '')}"></div>`; }).join('')}</div>
@@ -191,6 +196,7 @@ export async function signupView() {
         • Be real. No fake profiles, no selling.<br>
         • Report anything that feels wrong. We review every report.
       </div>
+      <div class="legal">${icon('shield', 'sm')}<p><b>Be genuine.</b> Fake profiles, impersonating someone, or doing anything illegal on Spectrum will get your account removed, and legal action will be taken against you.</p></div>
       <div class="toggle"><div><b>I'm 18 or older and I agree</b><small>To the Terms, Privacy Policy and community promise</small></div><label class="sw"><input type="checkbox" name="agree_terms" ${d.agree_terms ? 'checked' : ''}><i></i></label></div>`,
       check: async (f) => { if (!f.agree_terms) throw { message: 'Please agree to continue' }; } },
   ];
@@ -203,6 +209,7 @@ export async function signupView() {
       <div class="prog"><i style="width:${((step + 1) / (STEPS.length + 1)) * 100}%"></i></div>
       <div class="stepn">Step ${step + 1} of ${STEPS.length + 1}</div>
       <h1>${st.t}</h1><p class="sub">${st.s}</p>
+      ${st.skip ? '<button type="button" class="skipb" id="sk">Skip this step →</button>' : ''}
       <form id="f" novalidate>${st.html()}
         <div class="wiz-acts">${step ? '<button type="button" class="btn g" id="bk">Back</button>' : ''}<button class="btn p" id="nx">${step === STEPS.length - 1 ? 'Create account' : 'Continue'}</button></div>
       </form>
@@ -223,6 +230,8 @@ export async function signupView() {
     };
     const bk = box.querySelector('#bk');
     if (bk) bk.onclick = () => { Object.assign(d, read()); saveDraft(d); step--; draw(); };
+    const sk = box.querySelector('#sk');
+    if (sk) sk.onclick = () => { Object.assign(d, read()); saveDraft(d); step++; draw(); };
     f.onsubmit = async (e) => {
       e.preventDefault();
       const btn = box.querySelector('#nx'); btn.disabled = true;
