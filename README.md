@@ -1,19 +1,19 @@
 # Spectrum
 
-One Cloudflare Worker that runs all of Spectrum:
+Spectrum's landing page, web app and backend in one Node project. It runs on **Render with Turso** (section 0), or on Cloudflare (sections 1 to 3).
 
-- **API** at `/api/*`, as JSON
-- **Uploads** at `/media/*`, served from R2 with privacy checks on every request
-- **Live chat** through Durable Objects, using WebSockets
 - **Landing page** at `/`, from `public/index.html`
 - **The web app** at `/app` (sign up, Home, Reel, Real, Connect, Unwind, chats, profile, settings, notifications, counselling, admin), from `public/app/`
+- **API** at `/api/*`, as JSON
+- **Photos and videos** at `/media/*`, with privacy checks on every request
+- **Live chat** over WebSockets
 
-The first admin: put your email in `ADMIN_EMAILS` in `wrangler.toml` before you sign up with it. The Admin item then shows in the sidebar.
+It's plain JavaScript with no build step. The same app code (`src/`) runs in both places:
 
-It's plain JavaScript with no build step. The same code runs in two ways:
+- **Render (or any Node host) with Turso.** `npm start` runs `server/server.js`. Turso holds the data, photos and videos, and live chat runs inside the server.
+- **Cloudflare.** D1 for the database, R2 for photos and videos, Durable Objects for chat. These commands start with `cf:`.
 
-- **Render (or any Node host) with Turso.** `npm start` runs `server/server.js`. Turso holds the data and the photos and videos, and chat runs inside the server. See section 0.
-- **Cloudflare.** D1 for the database, R2 for photos and videos, Durable Objects for chat. See sections 1 to 3; those commands start with `cf:`.
+The first admin: put your email in `ADMIN_EMAILS` (a Render environment variable, or `wrangler.toml` on Cloudflare) before you sign up with it. The Admin item then shows in the sidebar.
 
 ---
 
