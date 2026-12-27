@@ -13,7 +13,8 @@ const frame = (html) => {
 async function afterLogin() {
   await loadMe();
   await refreshCounts();
-  go('/app', { replace: true });
+  const next = new URLSearchParams(location.search).get('next');
+  go(next && next.startsWith('/app/') ? next : '/app', { replace: true });
 }
 
 export function loginView() {

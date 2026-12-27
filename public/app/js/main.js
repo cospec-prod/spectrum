@@ -12,7 +12,7 @@ import { plusView, needsPlus } from './plus.js';
 
 // Pages that need you logged in.
 const auth = (fn) => async (...a) => {
-  if (!S.me && !(await loadMe())) { go('/app/login', { replace: true }); return null; }
+  if (!S.me && !(await loadMe())) { const here = location.pathname; go(here === '/app' || here === '/app/' ? '/app/login' : '/app/login?next=' + encodeURIComponent(here), { replace: true }); return null; }
   return fn(...a);
 };
 const guest = (fn) => async (...a) => {
